@@ -234,15 +234,70 @@
         ctx.closePath();
       }
 
+      function drawVideoArtifacts(width, height, time) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+
+        for (let index = 0; index < 70; index += 1) {
+          const seed = index * 12.9898 + Math.floor(time * 0.04) * 78.233;
+          const noise = Math.sin(seed) * 43758.5453;
+          const x = (noise - Math.floor(noise)) * width;
+          const yNoise = Math.sin(seed * 1.37) * 24634.6345;
+          const y = (yNoise - Math.floor(yNoise)) * height;
+          const alpha = 0.03 + ((index % 7) / 7) * 0.045;
+
+          ctx.fillStyle = `rgba(220, 235, 255, ${alpha})`;
+          ctx.fillRect(x, y, 0.8 + (index % 3) * 0.35, 0.8);
+        }
+
+        ctx.lineCap = "round";
+        for (let index = 0; index < 9; index += 1) {
+          const drift = Math.sin(time * 0.00045 + index * 1.9);
+          const startX = ((index * 0.113 + 0.08 + drift * 0.012) % 1) * width;
+          const startY = (0.16 + index * 0.082 + Math.sin(time * 0.00032 + index) * 0.025) * height;
+          const length = width * (0.05 + (index % 4) * 0.018);
+          const sag = height * (0.012 + (index % 3) * 0.006);
+
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.bezierCurveTo(
+            startX + length * 0.32,
+            startY - sag,
+            startX + length * 0.7,
+            startY + sag * 1.2,
+            startX + length,
+            startY + sag * 0.35
+          );
+          ctx.lineWidth = 0.6 + (index % 3) * 0.25;
+          ctx.strokeStyle = `rgba(185, 215, 255, ${0.035 + (index % 4) * 0.007})`;
+          ctx.stroke();
+        }
+
+        const scanY = (time * 0.018) % height;
+        const gradient = ctx.createLinearGradient(0, scanY - 4, 0, scanY + 4);
+        gradient.addColorStop(0, "rgba(170, 210, 255, 0)");
+        gradient.addColorStop(0.5, "rgba(210, 230, 255, 0.09)");
+        gradient.addColorStop(1, "rgba(170, 210, 255, 0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, scanY - 4, width, 8);
+
+        ctx.restore();
+      }
+
       function render(time) {
         const { width, height } = frameSize();
+        const jitter = reduceMotion ? 0 : Math.sin(time * 0.003) * 0.7;
 
         ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        ctx.translate(jitter, -jitter * 0.4);
         drawTrackHighlights(width, height, time);
         for (const train of TRAINS) {
           drawTrain(train, width, height, time);
         }
         drawRain(width, height, time);
+        drawVideoArtifacts(width, height, time);
+        ctx.restore();
         requestAnimationFrame(render);
       }
 
