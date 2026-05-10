@@ -50,7 +50,17 @@
         { y: 0.80, x1: -0.05, x2: 1.05, width: 2.2, glow: 0.29 },
         { y: 0.88, x1: -0.05, x2: 1.05, width: 2.0, glow: 0.2 }
       ];
-      const TRAINS = [];
+      const TRAINS = [
+        { track: 0, mode: "stopped", start: 0.18, length: 0.22, color: "#cfd7df", accent: "#e11d48", phase: 0 },
+        { track: 2, mode: "entering", start: -0.22, end: 0.34, length: 0.18, duration: 18000, offset: 2000, color: "#dbe4ec", accent: "#f43f5e" },
+        { track: 3, mode: "empty" },
+        { track: 4, mode: "leaving", start: 0.42, end: 1.16, length: 0.2, duration: 16000, offset: 5200, color: "#ccd6df", accent: "#fb7185" },
+        { track: 5, mode: "passing", start: -0.38, end: 1.24, length: 0.32, duration: 7200, offset: 1200, color: "#e4e9ee", accent: "#f97316" },
+        { track: 6, mode: "stopped", start: 0.56, length: 0.24, color: "#c8d2dc", accent: "#ef4444", phase: 1.8 },
+        { track: 7, mode: "entering", start: 1.18, end: 0.66, length: 0.16, duration: 22000, offset: 9000, color: "#d7e0e8", accent: "#f43f5e", reverse: true },
+        { track: 8, mode: "passing", start: 1.18, end: -0.36, length: 0.28, duration: 6400, offset: 4500, color: "#f1f5f9", accent: "#facc15", reverse: true },
+        { track: 9, mode: "empty" }
+      ];
       const rainDrops = Array.from({ length: reduceMotion ? 120 : 420 }, (_, index) => ({
         x: (index * 97 % 1000) / 1000,
         y: (index * 193 % 1000) / 1000,
@@ -141,11 +151,97 @@
         ctx.restore();
       }
 
+      function easeOutCubic(value) {
+        return 1 - Math.pow(1 - value, 3);
+      }
+
+      function easeInCubic(value) {
+        return value * value * value;
+      }
+
+      function timelinePosition(train, time) {
+        if (train.mode === "stopped") {
+          return train.start;
+        }
+
+        const duration = reduceMotion ? train.duration * 2.8 : train.duration;
+        const raw = ((time + train.offset) % duration) / duration;
+        const eased = train.mode === "entering" ? easeOutCubic(raw) : train.mode === "leaving" ? easeInCubic(raw) : raw;
+        return train.start + (train.end - train.start) * eased;
+      }
+
+      function drawTrain(train, width, height, time) {
+        if (train.mode === "empty") return;
+
+        const track = TRACKS[train.track];
+        const y = track.y * height + height * 0.007;
+        const x = timelinePosition(train, time) * width;
+        const trainLength = train.length * width;
+        const trainHeight = Math.max(8, height * 0.024);
+        const reverse = train.reverse || train.end < train.start;
+        const speedBlur = train.mode === "passing" ? 1 : 0;
+        const flicker = 0.72 + Math.sin(time * 0.006 + (train.phase || 0)) * 0.18;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        if (speedBlur) {
+          const trail = reverse ? trainLength * 0.72 : -trainLength * 0.72;
+          const gradient = ctx.createLinearGradient(x + trail, y, x, y);
+          gradient.addColorStop(0, "rgba(255,255,255,0)");
+          gradient.addColorStop(1, "rgba(214,226,238,0.52)");
+          ctx.fillStyle = gradient;
+          ctx.fillRect(Math.min(x, x + trail), y - trainHeight * 0.8, Math.abs(trail) + trainLength, trainHeight * 2.4);
+        }
+
+        ctx.shadowBlur = train.mode === "passing" ? 26 : 14;
+        ctx.shadowColor = "rgba(219, 234, 254, 0.42)";
+        ctx.fillStyle = train.color;
+        roundRect(x, y - trainHeight / 2, trainLength, trainHeight, trainHeight / 2);
+        ctx.fill();
+
+        ctx.fillStyle = train.accent;
+        const accentX = reverse ? x + trainLength * 0.05 : x + trainLength * 0.78;
+        roundRect(accentX, y - trainHeight / 2, trainLength * 0.17, trainHeight, trainHeight / 3);
+        ctx.fill();
+
+        const lampX = reverse ? x - trainLength * 0.06 : x + trainLength * 1.04;
+        const lamp = ctx.createRadialGradient(lampX, y, 0, lampX, y, trainLength * 0.2);
+        lamp.addColorStop(0, `rgba(255, 244, 196, ${0.45 * flicker})`);
+        lamp.addColorStop(1, "rgba(255, 244, 196, 0)");
+        ctx.fillStyle = lamp;
+        ctx.beginPath();
+        ctx.arc(lampX, y, trainLength * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = "rgba(244, 246, 248, 0.8)";
+        roundRect(x, y + trainHeight * 0.95, trainLength, trainHeight * 0.56, trainHeight / 3);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function roundRect(x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + width - radius, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+        ctx.lineTo(x + width, y + height - radius);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        ctx.lineTo(x + radius, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
       function render(time) {
         const { width, height } = frameSize();
 
         ctx.clearRect(0, 0, width, height);
         drawTrackHighlights(width, height, time);
+        for (const train of TRAINS) {
+          drawTrain(train, width, height, time);
+        }
         drawRain(width, height, time);
         requestAnimationFrame(render);
       }
