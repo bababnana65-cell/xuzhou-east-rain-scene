@@ -38,8 +38,32 @@
       const ctx = canvas.getContext("2d");
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      const TRACKS = [];
+      const TRACKS = [
+        { y: 0.18, x1: -0.05, x2: 1.05, width: 2.5, glow: 0.36 },
+        { y: 0.25, x1: -0.05, x2: 1.05, width: 2.1, glow: 0.26 },
+        { y: 0.32, x1: -0.05, x2: 1.05, width: 2.3, glow: 0.31 },
+        { y: 0.40, x1: -0.05, x2: 1.05, width: 2.0, glow: 0.22 },
+        { y: 0.48, x1: -0.05, x2: 1.05, width: 2.4, glow: 0.34 },
+        { y: 0.56, x1: -0.05, x2: 1.05, width: 2.0, glow: 0.24 },
+        { y: 0.64, x1: -0.05, x2: 1.05, width: 2.5, glow: 0.38 },
+        { y: 0.72, x1: -0.05, x2: 1.05, width: 2.1, glow: 0.24 },
+        { y: 0.80, x1: -0.05, x2: 1.05, width: 2.2, glow: 0.29 },
+        { y: 0.88, x1: -0.05, x2: 1.05, width: 2.0, glow: 0.2 }
+      ];
       const TRAINS = [];
+      const rainDrops = Array.from({ length: 180 }, (_, index) => {
+        const seed = (index * 9301 + 49297) % 233280;
+        const seed2 = (seed * 9301 + 49297) % 233280;
+        const seed3 = (seed2 * 9301 + 49297) % 233280;
+
+        return {
+          x: seed / 233280,
+          y: seed2 / 233280,
+          length: 22 + (seed3 / 233280) * 34,
+          speed: 0.22 + (seed / 233280) * 0.36,
+          alpha: 0.12 + (seed2 / 233280) * 0.22
+        };
+      });
 
       function resize() {
         const dpr = window.devicePixelRatio || 1;
@@ -53,17 +77,94 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      function frame() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      function frameSize() {
+        const rect = canvas.getBoundingClientRect();
+
+        return {
+          width: rect.width || window.innerWidth,
+          height: rect.height || window.innerHeight
+        };
+      }
+
+      function drawTrackHighlights(width, height, time) {
+        const shimmer = reduceMotion ? 0 : Math.sin(time * 0.0012) * 0.08;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+
+        TRACKS.forEach((track, index) => {
+          const y = track.y * height;
+          const startX = track.x1 * width;
+          const endX = track.x2 * width;
+          const lineWidth = track.width + Math.max(0, height - 720) * 0.001;
+          const glowAlpha = Math.max(0.08, track.glow + shimmer * ((index % 2) ? -1 : 1));
+          const gradient = ctx.createLinearGradient(startX, y, endX, y);
+
+          gradient.addColorStop(0, "rgba(170, 205, 255, 0)");
+          gradient.addColorStop(0.24, `rgba(190, 220, 255, ${glowAlpha * 0.65})`);
+          gradient.addColorStop(0.52, `rgba(255, 255, 245, ${glowAlpha})`);
+          gradient.addColorStop(0.82, `rgba(180, 212, 255, ${glowAlpha * 0.58})`);
+          gradient.addColorStop(1, "rgba(170, 205, 255, 0)");
+
+          ctx.beginPath();
+          ctx.moveTo(startX, y);
+          ctx.lineTo(endX, y);
+          ctx.lineCap = "round";
+          ctx.lineWidth = lineWidth * 4.5;
+          ctx.strokeStyle = `rgba(120, 170, 255, ${track.glow * 0.13})`;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(startX, y);
+          ctx.lineTo(endX, y);
+          ctx.lineWidth = lineWidth;
+          ctx.strokeStyle = gradient;
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      function drawRain(width, height, time) {
+        const elapsed = reduceMotion ? 0 : time * 0.001;
+        const slant = Math.max(12, width * 0.018);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.lineCap = "round";
+
+        rainDrops.forEach((drop) => {
+          const progress = (drop.y + elapsed * drop.speed) % 1;
+          const x = drop.x * width;
+          const y = progress * height;
+
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - slant, y + drop.length);
+          ctx.lineWidth = 0.8;
+          ctx.strokeStyle = `rgba(205, 225, 255, ${drop.alpha})`;
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      function render(time) {
+        const { width, height } = frameSize();
+        const sceneTime = reduceMotion ? 0 : time;
+
+        ctx.clearRect(0, 0, width, height);
+        drawTrackHighlights(width, height, sceneTime);
+        drawRain(width, height, sceneTime);
 
         if (!reduceMotion) {
-          requestAnimationFrame(frame);
+          requestAnimationFrame(render);
         }
       }
 
       window.addEventListener("resize", resize);
       resize();
-      requestAnimationFrame(frame);
+      requestAnimationFrame(render);
     </script>
   </body>
 </html>
