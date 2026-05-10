@@ -22,13 +22,29 @@
       .video-frame {
         position: fixed;
         inset: 0;
+        overflow: hidden;
+        background: #02040a;
+      }
+
+      .video-frame::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: max(100vw, 177.7778vh);
+        height: max(56.25vw, 100vh);
+        transform: translate(-50%, -50%);
         background: url("assets/station-bg.png") center / cover no-repeat;
+        z-index: 0;
       }
 
       #scene {
+        position: absolute;
+        inset: 0;
         display: block;
         width: 100%;
         height: 100%;
+        z-index: 1;
       }
     </style>
   </head>
@@ -38,6 +54,9 @@
       const canvas = document.getElementById("scene");
       const ctx = canvas.getContext("2d");
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const SCENE_ASPECT = 16 / 9;
+      const SCENE_WIDTH = 1600;
+      const SCENE_HEIGHT = SCENE_WIDTH / SCENE_ASPECT;
 
       const TRACKS = [
         { y: 0.18, x1: -0.05, x2: 1.05, width: 2.5, glow: 0.36 },
@@ -87,6 +106,19 @@
         return {
           width: rect.width || window.innerWidth,
           height: rect.height || window.innerHeight
+        };
+      }
+
+      function sceneFrame() {
+        const { width, height } = frameSize();
+        const frameWidth = Math.max(width, height * SCENE_ASPECT);
+        const frameHeight = frameWidth / SCENE_ASPECT;
+
+        return {
+          x: (width - frameWidth) / 2,
+          y: (height - frameHeight) / 2,
+          width: frameWidth,
+          height: frameHeight
         };
       }
 
@@ -287,17 +319,20 @@
 
       function render(time) {
         const { width, height } = frameSize();
+        const frame = sceneFrame();
         const jitter = reduceMotion ? 0 : Math.sin(time * 0.003) * 0.7;
 
         ctx.clearRect(0, 0, width, height);
         ctx.save();
+        ctx.translate(frame.x, frame.y);
+        ctx.scale(frame.width / SCENE_WIDTH, frame.height / SCENE_HEIGHT);
         ctx.translate(jitter, -jitter * 0.4);
-        drawTrackHighlights(width, height, time);
+        drawTrackHighlights(SCENE_WIDTH, SCENE_HEIGHT, time);
         for (const train of TRAINS) {
-          drawTrain(train, width, height, time);
+          drawTrain(train, SCENE_WIDTH, SCENE_HEIGHT, time);
         }
-        drawRain(width, height, time);
-        drawVideoArtifacts(width, height, time);
+        drawRain(SCENE_WIDTH, SCENE_HEIGHT, time);
+        drawVideoArtifacts(SCENE_WIDTH, SCENE_HEIGHT, time);
         ctx.restore();
         requestAnimationFrame(render);
       }
