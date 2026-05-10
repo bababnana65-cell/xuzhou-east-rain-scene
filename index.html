@@ -51,19 +51,12 @@
         { y: 0.88, x1: -0.05, x2: 1.05, width: 2.0, glow: 0.2 }
       ];
       const TRAINS = [];
-      const rainDrops = Array.from({ length: 180 }, (_, index) => {
-        const seed = (index * 9301 + 49297) % 233280;
-        const seed2 = (seed * 9301 + 49297) % 233280;
-        const seed3 = (seed2 * 9301 + 49297) % 233280;
-
-        return {
-          x: seed / 233280,
-          y: seed2 / 233280,
-          length: 22 + (seed3 / 233280) * 34,
-          speed: 0.22 + (seed / 233280) * 0.36,
-          alpha: 0.12 + (seed2 / 233280) * 0.22
-        };
-      });
+      const rainDrops = Array.from({ length: reduceMotion ? 120 : 420 }, (_, index) => ({
+        x: (index * 97 % 1000) / 1000,
+        y: (index * 193 % 1000) / 1000,
+        z: 0.45 + ((index * 37) % 100) / 100,
+        speed: 0.55 + ((index * 53) % 100) / 115
+      }));
 
       function resize() {
         const dpr = window.devicePixelRatio || 1;
@@ -126,23 +119,22 @@
       }
 
       function drawRain(width, height, time) {
-        const elapsed = reduceMotion ? 0 : time * 0.001;
-        const slant = Math.max(12, width * 0.018);
-
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.lineCap = "round";
 
         rainDrops.forEach((drop) => {
-          const progress = (drop.y + elapsed * drop.speed) % 1;
-          const x = drop.x * width;
-          const y = progress * height;
+          const fall = (drop.y + time * 0.00013 * drop.speed) % 1.16;
+          const x = ((drop.x + time * 0.000035 * drop.z) % 1.12) * width - width * 0.08;
+          const y = fall * height - height * 0.08;
+          const len = (18 + drop.z * 34) * (reduceMotion ? 0.45 : 1);
+          const alpha = 0.07 + drop.z * 0.13;
 
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.lineTo(x - slant, y + drop.length);
-          ctx.lineWidth = 0.8;
-          ctx.strokeStyle = `rgba(205, 225, 255, ${drop.alpha})`;
+          ctx.lineTo(x - len * 0.34, y + len);
+          ctx.lineWidth = 0.55 + drop.z * 0.9;
+          ctx.strokeStyle = `rgba(205, 225, 255, ${alpha})`;
           ctx.stroke();
         });
 
@@ -151,15 +143,11 @@
 
       function render(time) {
         const { width, height } = frameSize();
-        const sceneTime = reduceMotion ? 0 : time;
 
         ctx.clearRect(0, 0, width, height);
-        drawTrackHighlights(width, height, sceneTime);
-        drawRain(width, height, sceneTime);
-
-        if (!reduceMotion) {
-          requestAnimationFrame(render);
-        }
+        drawTrackHighlights(width, height, time);
+        drawRain(width, height, time);
+        requestAnimationFrame(render);
       }
 
       window.addEventListener("resize", resize);
